@@ -1,0 +1,120 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<title>INDÚSTRIA 360</title>
+<meta name="claude:search" content="Protótipo funcional de plataforma para empresas industriais: cadastro de máquinas com foto, histórico e alertas de manutenção, painel, marketplace de equipamentos, catálogo de peças e assistente que responde com base nos dados cadastrados. Dados salvos no navegador; inclui dados de exemplo.">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<style>
+:root{box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px);--bg:#f3f6fa;--card:#fff;--tx:#0b1f3a;--mut:#5b6b80;--pri:#0a2a5e;--acc:#2f9bff;--bd:#dde4ee;--bad:#d93025;--warn:#e69500;--ok:#1a8f4c}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]){--bg:#07101f;--card:#0f1d33;--tx:#e8eef7;--mut:#92a3bb;--pri:#2f9bff;--acc:#5db3ff;--bd:#1f3252}}
+html{scroll-padding-top:env(safe-area-inset-top,0px)}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--tx);font:15px/1.4 system-ui,-apple-system,Segoe UI,Roboto,sans-serif;padding-bottom:76px}
+header{background:#0a2a5e;color:#fff;padding:14px 16px}
+header b{font-size:18px;letter-spacing:.5px}header span{color:#7cc0ff}
+header small{display:block;opacity:.8}
+main{padding:12px;max-width:760px;margin:auto}
+.card{background:var(--card);border:1px solid var(--bd);border-radius:12px;padding:12px;margin-bottom:10px}
+.grid{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+.kpi b{font-size:24px;display:block}.kpi{text-align:center}
+h2{margin:6px 0 10px;font-size:18px}h3{margin:0 0 6px;font-size:15px}
+.mut{color:var(--mut);font-size:13px}
+input,select,textarea{width:100%;padding:10px;border:1px solid var(--bd);border-radius:8px;background:var(--bg);color:var(--tx);font:inherit;margin:3px 0}
+button{background:var(--pri);color:#fff;border:0;border-radius:8px;padding:10px 14px;font:inherit;cursor:pointer}
+button.s{background:transparent;color:var(--acc);border:1px solid var(--acc)}
+.tag{display:inline-block;font-size:12px;padding:2px 8px;border-radius:99px;color:#fff;margin-left:4px}
+.ok{background:var(--ok)}.warn{background:var(--warn)}.bad{background:var(--bad)}.demo{background:#6b7a90}
+nav{position:fixed;bottom:0;left:0;right:0;background:var(--card);border-top:1px solid var(--bd);display:flex;padding-bottom:env(safe-area-inset-bottom,0px)}
+nav button{flex:1;background:none;color:var(--mut);border-radius:0;font-size:12px;padding:10px 2px}
+nav button.on{color:var(--acc);font-weight:600}
+img.ph{width:100%;max-height:200px;object-fit:cover;border-radius:8px;margin:6px 0}
+.row{display:flex;gap:8px;align-items:center;justify-content:space-between}
+.bub{padding:8px 10px;border-radius:10px;margin:6px 0;white-space:pre-wrap}
+.u{background:var(--pri);color:#fff;margin-left:20%}.a{background:var(--bg);border:1px solid var(--bd);margin-right:10%}
+</style>
+</head>
+<body>
+<header><b>INDÚSTRIA <span>360</span></b><small id="co"></small></header>
+<main id="v"></main>
+<nav id="nav"></nav>
+<script>
+var KEY="i360",S,tab="painel",sel=null,chat=[],pend=null;
+function esc(s){return String(s==null?"":s).replace(/[&<>"']/g,function(c){return{"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]})}
+function td(){return new Date().toISOString().slice(0,10)}
+function add(d,n){var x=new Date(d+"T12:00:00");x.setDate(x.getDate()+n);return x.toISOString().slice(0,10)}
+function diff(a,b){return Math.round((new Date(b+"T12:00:00")-new Date(a+"T12:00:00"))/864e5)}
+function seed(){return{company:"",machines:[
+{id:1,name:"Empilhadeira 01",maker:"Fabricante X",model:"Modelo A",serial:"EX-0001",year:2019,loc:"Galpão 1",hours:4200,interval:90,last:add(td(),-100),photo:"",demo:1,log:[{date:add(td(),-100),type:"Preventiva",tech:"Técnico Exemplo",cost:350,note:"Troca de óleo (exemplo)"}]},
+{id:2,name:"Compressor 02",maker:"Fabricante Y",model:"Modelo B",serial:"EX-0002",year:2021,loc:"Utilidades",hours:1800,interval:180,last:add(td(),-20),photo:"",demo:1,log:[{date:add(td(),-20),type:"Corretiva",tech:"Técnico Exemplo",cost:900,note:"Válvula substituída (exemplo)"}]}],
+ads:[{id:1,title:"Gerador 100 kVA (anúncio de exemplo)",cat:"Geradores",price:45000,loc:"São Paulo, SP",cond:"Usada",desc:"Dado de exemplo.",demo:1},{id:2,title:"Centro CNC (anúncio de exemplo)",cat:"CNC",price:120000,loc:"Curitiba, PR",cond:"Revisada",desc:"Dado de exemplo.",demo:1}],
+fav:[],parts:[{id:1,name:"Rolamento 6205 (exemplo)",supplier:"Fornecedor Exemplo",price:25,stock:40,demo:1}]}}
+try{S=JSON.parse(localStorage.getItem(KEY))}catch(e){}
+if(!S||!S.machines)S=seed();
+function save(){try{localStorage.setItem(KEY,JSON.stringify(S))}catch(e){alert("Não foi possível salvar (armazenamento cheio ou bloqueado).")}}
+function nx(m){return add(m.last,m.interval)}
+function st(m){var d=diff(td(),nx(m));return d<0?["atrasada","bad"]:d<=7?["em "+d+" dia(s)","warn"]:["em dia","ok"]}
+function tg(t,c){return '<span class="tag '+c+'">'+esc(t)+'</span>'}
+function money(n){return "R$ "+Number(n||0).toLocaleString("pt-BR")}
+var TABS=[["painel","Painel"],["maq","Máquinas"],["mkt","Mercado"],["pec","Peças"],["ia","Assistente"]];
+function go(t){tab=t;sel=null;render()}
+function render(){
+document.getElementById("co").textContent=S.company?S.company:"Defina o nome da sua empresa no Painel";
+document.getElementById("nav").innerHTML=TABS.map(function(t){return '<button class="'+(tab==t[0]?"on":"")+'" onclick="go(\''+t[0]+'\')">'+t[1]+'</button>'}).join("");
+var h=tab=="painel"?pPainel():tab=="maq"?(sel?pFicha():pMaq()):tab=="mkt"?pMkt():tab=="pec"?pPec():pIA();
+document.getElementById("v").innerHTML=h;
+if(tab=="ia"){var c=document.getElementById("cl");if(c)c.scrollTop=c.scrollHeight}}
+function pPainel(){
+var M=S.machines,late=M.filter(function(m){return st(m)[1]=="bad"}),soon=M.filter(function(m){return st(m)[1]=="warn"});
+var mo=td().slice(0,7),cost=0;M.forEach(function(m){m.log.forEach(function(l){if(l.date.slice(0,7)==mo)cost+=+l.cost||0})});
+var al=late.concat(soon).map(function(m){return '<div class="row"><span>'+esc(m.name)+'</span>'+tg("manutenção "+st(m)[0],st(m)[1])+'</div>'}).join("")||'<p class="mut">Nenhum alerta.</p>';
+return '<div class="card"><h3>Empresa</h3><div class="row"><input id="cn" placeholder="Nome da empresa" value="'+esc(S.company)+'"><button onclick="S.company=document.getElementById(\'cn\').value;save();render()">Salvar</button></div></div>'+
+'<div class="grid"><div class="card kpi"><b>'+M.length+'</b>máquinas</div><div class="card kpi"><b style="color:var(--bad)">'+late.length+'</b>atrasadas</div><div class="card kpi"><b style="color:var(--warn)">'+soon.length+'</b>próximas (7 dias)</div><div class="card kpi"><b>'+money(cost)+'</b>custo no mês</div></div>'+
+'<div class="card"><h3>Alertas de manutenção</h3>'+al+'</div><div class="row"><button class="s" onclick="exp()">⬇ Exportar manutenções (CSV)</button><button class="s" onclick="rst()">Restaurar exemplo</button></div><p class="mut">Dados salvos neste navegador. Itens marcados "exemplo" são fictícios.</p>'}
+function pMaq(){
+var f='<div class="card"><h3>Nova máquina</h3><input type="file" accept="image/*" capture="environment" onchange="foto(this)"><div id="pv"></div><p class="mut">A identificação automática por IA exige integração externa (ver aviso ao final). Por ora, preencha manualmente.</p>'+
+'<input id="n" placeholder="Nome / identificação"><input id="mk" placeholder="Fabricante"><input id="md" placeholder="Modelo"><input id="sr" placeholder="Número de série"><input id="an" type="number" placeholder="Ano de fabricação"><input id="lc" placeholder="Localização"><input id="hr" type="number" placeholder="Horas de funcionamento"><input id="iv" type="number" placeholder="Intervalo de manutenção (dias)" value="90"><label class="mut">Última manutenção</label><input id="ul" type="date" value="'+td()+'"><button onclick="addM()">Cadastrar</button></div>';
+return '<h2>Máquinas</h2>'+S.machines.map(function(m){return '<div class="card" onclick="sel='+m.id+';render()"><div class="row"><b>'+esc(m.name)+(m.demo?tg("exemplo","demo"):"")+'</b>'+tg(st(m)[0],st(m)[1])+'</div><div class="mut">'+esc(m.maker)+" "+esc(m.model)+" · "+esc(m.loc)+'</div></div>'}).join("")+f}
+function foto(el){var f=el.files[0];if(!f)return;var r=new FileReader();r.onload=function(){var i=new Image();i.onload=function(){var c=document.createElement("canvas"),k=Math.min(1,480/i.width);c.width=i.width*k;c.height=i.height*k;c.getContext("2d").drawImage(i,0,0,c.width,c.height);pend=c.toDataURL("image/jpeg",.7);document.getElementById("pv").innerHTML='<img class="ph" src="'+pend+'"><button class="s" onclick="identIA()">🔍 Identificar com IA</button><p class="mut" id="io"></p>'};i.src=r.result};r.readAsDataURL(f)}
+async function identIA(){var o=document.getElementById("io");o.textContent="Analisando a foto...";try{var sm=await claude.use("sample");if(!sm)throw 0;var b=await (await fetch(pend)).blob();var r=await sm.json("Analise a foto de uma máquina industrial. Responda SOMENTE com JSON com as chaves: nome, fabricante, modelo, serie, ano, notas. Use string vazia para o que não estiver visível ou legível na foto. Não invente nem presuma informações técnicas.",{images:[b],cache:false});[["n","nome"],["mk","fabricante"],["md","modelo"],["sr","serie"],["an","ano"]].forEach(function(p){if(r[p[1]])document.getElementById(p[0]).value=r[p[1]]});o.textContent="Sugestão da IA (confira antes de salvar). "+(r.notas||"")}catch(e){o.textContent="IA indisponível agora. Preencha manualmente."}}
+function g(i){return document.getElementById(i).value.trim()}
+function addM(){if(!g("n")){alert("Informe o nome da máquina.");return}
+S.machines.push({id:Date.now(),name:g("n"),maker:g("mk"),model:g("md"),serial:g("sr"),year:g("an"),loc:g("lc"),hours:+g("hr")||0,interval:+g("iv")||90,last:g("ul")||td(),photo:pend||"",log:[]});pend=null;save();render()}
+function pFicha(){
+var m=S.machines.filter(function(x){return x.id==sel})[0];if(!m){sel=null;return pMaq()}
+var tot=m.log.reduce(function(a,l){return a+(+l.cost||0)},0);
+return '<button class="s" onclick="sel=null;render()">← Voltar</button><div class="card"><h2>'+esc(m.name)+(m.demo?tg("exemplo","demo"):"")+'</h2>'+(m.photo?'<img class="ph" src="'+m.photo+'">':"")+
+'<p>'+esc(m.maker)+" · "+esc(m.model)+"<br>Série: "+esc(m.serial||"—")+" · Ano: "+esc(m.year||"—")+"<br>Local: "+esc(m.loc||"—")+" · Horas: "+esc(m.hours)+'</p><p>Próxima manutenção: <b>'+nx(m).split("-").reverse().join("/")+'</b> '+tg(st(m)[0],st(m)[1])+'</p><p class="mut">Custo total de manutenção: '+money(tot)+'</p></div>'+
+'<div class="card"><h3>Registrar manutenção</h3><select id="lt"><option>Preventiva</option><option>Corretiva</option><option>Inspeção</option></select><input id="ld" type="date" value="'+td()+'"><input id="lh" placeholder="Técnico responsável"><input id="lc2" type="number" placeholder="Custo (R$)"><textarea id="ln" placeholder="Peças trocadas / problemas / observações"></textarea><button onclick="addL('+m.id+')">Salvar registro</button></div>'+
+'<div class="card"><h3>Histórico</h3>'+(m.log.slice().reverse().map(function(l){return '<p><b>'+esc(l.type)+"</b> · "+esc(l.date)+" · "+money(l.cost)+"<br>"+esc(l.tech)+" — "+esc(l.note)+'</p>'}).join("")||'<p class="mut">Sem registros.</p>')+'</div><button class="s" onclick="delM('+m.id+')">Excluir máquina</button>'}
+function addL(id){var m=S.machines.filter(function(x){return x.id==id})[0];var d=g("ld")||td();m.log.push({date:d,type:g("lt"),tech:g("lh")||"—",cost:+g("lc2")||0,note:g("ln")||"—"});if(g("lt")!="Inspeção"&&d>m.last)m.last=d;save();render()}
+function delM(id){if(confirm("Excluir esta máquina?")){S.machines=S.machines.filter(function(x){return x.id!=id});sel=null;save();render()}}
+var fq="";
+function pMkt(){
+var L=S.ads.filter(function(a){return !fq||(a.title+a.cat+a.loc).toLowerCase().indexOf(fq.toLowerCase())>=0});
+return '<h2>Marketplace</h2><input placeholder="Buscar (categoria, local, nome)" value="'+esc(fq)+'" oninput="fq=this.value;render();var e=document.querySelector(\'#v input\');e.focus();e.setSelectionRange(fq.length,fq.length)">'+
+L.map(function(a){var f=S.fav.indexOf(a.id)>=0;return '<div class="card"><div class="row"><b>'+esc(a.title)+'</b><button class="s" onclick="fv('+a.id+')">'+(f?"★":"☆")+'</button></div><div>'+money(a.price)+" · "+esc(a.cond)+" · "+esc(a.cat)+'</div><div class="mut">'+esc(a.loc)+(a.demo?tg("exemplo","demo"):"")+'</div><p>'+esc(a.desc)+'</p></div>'}).join("")+
+'<div class="card"><h3>Anunciar equipamento</h3><input id="at" placeholder="Título"><input id="ac" placeholder="Categoria (ex.: Compressores)"><input id="ap" type="number" placeholder="Preço (R$)"><input id="al" placeholder="Localização"><select id="as"><option>Nova</option><option>Usada</option><option>Revisada</option></select><textarea id="ad" placeholder="Descrição"></textarea><button onclick="addA()">Publicar</button></div>'}
+function fv(id){var i=S.fav.indexOf(id);if(i>=0)S.fav.splice(i,1);else S.fav.push(id);save();render()}
+function addA(){if(!g("at")){alert("Informe o título.");return}S.ads.unshift({id:Date.now(),title:g("at"),cat:g("ac")||"Outros",price:+g("ap")||0,loc:g("al"),cond:g("as"),desc:g("ad")});save();render()}
+function pPec(){
+return '<h2>Fornecedores e peças</h2>'+S.parts.map(function(p){return '<div class="card"><div class="row"><b>'+esc(p.name)+'</b>'+(p.demo?tg("exemplo","demo"):"")+'</div><div class="mut">'+esc(p.supplier)+"</div><div>"+money(p.price)+" · estoque: "+esc(p.stock)+(p.stock<=5?" "+tg("baixo","bad"):"")+'</div></div>'}).join("")+
+'<div class="card"><h3>Cadastrar peça</h3><input id="pn" placeholder="Peça"><input id="ps" placeholder="Fornecedor"><input id="pp" type="number" placeholder="Preço (R$)"><input id="pq" type="number" placeholder="Estoque"><button onclick="addP()">Salvar</button></div>'}
+function addP(){if(!g("pn")){alert("Informe a peça.");return}S.parts.push({id:Date.now(),name:g("pn"),supplier:g("ps")||"—",price:+g("pp")||0,stock:+g("pq")||0});save();render()}
+function pIA(){
+return '<h2>Assistente</h2><p class="mut">Responde com IA usando seus dados cadastrados (se indisponível, usa busca simples). Não substitui técnicos em decisões de segurança. IA generativa real exige integração de API.</p><div class="card" id="cl" style="max-height:48vh;overflow:auto">'+(chat.map(function(c){return '<div class="bub '+c[0]+'">'+esc(c[1])+'</div>'}).join("")||'<p class="mut">Ex.: "quais máquinas estão atrasadas?", "quanto gastamos no mês?", "qual a próxima manutenção?", "quais têm mais problemas?", "peças com estoque baixo"</p>')+'</div><div class="row"><input id="q" placeholder="Pergunte..." onkeydown="if(event.key==\'Enter\')ask()"><button onclick="ask()">Enviar</button></div>'}
+async function ask(){var q=g("q");if(!q)return;chat.push(["u",q],["a","Pensando..."]);render();var r;try{var sm=await claude.use("sample");if(!sm)throw 0;var ctx=JSON.stringify({hoje:td(),empresa:S.company,maquinas:S.machines.map(function(m){return{nome:m.name,fabricante:m.maker,modelo:m.model,serie:m.serial,horas:m.hours,intervaloDias:m.interval,ultima:m.last,proxima:nx(m),historico:m.log}}),pecas:S.parts,anuncios:S.ads.map(function(a){return{titulo:a.title,preco:a.price,local:a.loc}})});var o=await sm("Você é o assistente do INDÚSTRIA 360. Responda em português, de forma curta, SOMENTE com base nos dados abaixo. Se a informação não constar, diga isso. Não invente dados técnicos e não substitua técnicos em decisões de segurança.\nDADOS: "+ctx+"\nPERGUNTA: "+q,{cache:false});r=o.text}catch(e){r=loc(q)}chat[chat.length-1]=["a",r];render()}
+function loc(q){var s=q.toLowerCase(),M=S.machines,r;
+if(/atras/.test(s)){var l=M.filter(function(m){return st(m)[1]=="bad"});r=l.length?"Atrasadas: "+l.map(function(m){return m.name+" (venceu em "+nx(m)+")"}).join("; "):"Nenhuma máquina está com manutenção atrasada."}
+else if(/gast|custo/.test(s)){var mo=td().slice(0,7),c=0;M.forEach(function(m){m.log.forEach(function(x){if(x.date.slice(0,7)==mo)c+=+x.cost||0})});r="Custo de manutenção registrado neste mês: "+money(c)+"."}
+else if(/pr[oó]xim|revis/.test(s)){r=M.length?M.slice().sort(function(a,b){return nx(a)<nx(b)?-1:1}).map(function(m){return m.name+": "+nx(m)}).join("\n"):"Sem máquinas cadastradas."}
+else if(/problema|falha|corretiv/.test(s)){var k=M.map(function(m){return[m.name,m.log.filter(function(x){return x.type=="Corretiva"}).length]}).sort(function(a,b){return b[1]-a[1]});r=k.length?"Corretivas registradas:\n"+k.map(function(x){return x[0]+": "+x[1]}).join("\n"):"Sem dados."}
+else if(/estoque|pe[cç]a|fornecedor/.test(s)){var b=S.parts.filter(function(p){return p.stock<=5});r="Peças cadastradas: "+S.parts.length+". Estoque baixo: "+(b.length?b.map(function(p){return p.name}).join(", "):"nenhuma")+"."}
+else r="Não encontrei essa informação nos dados cadastrados. Posso responder sobre atrasos, custos do mês, próximas manutenções, problemas recorrentes e estoque.";
+return r}
+async function exp(){var d=await claude.use("downloads");if(!d){alert("Exportação indisponível aqui.");return}var R=[["Máquina","Data","Tipo","Técnico","Custo","Nota"]];S.machines.forEach(function(m){m.log.forEach(function(l){R.push([m.name,l.date,l.type,l.tech,l.cost,l.note])})});var csv=R.map(function(r){return r.map(function(c){return '"'+String(c).replace(/"/g,'""')+'"'}).join(",")}).join("\n");try{await d.save({filename:"manutencoes.csv",data:csv})}catch(e){}}
+function rst(){if(confirm("Apagar tudo e voltar aos dados de exemplo?")){S=seed();save();render()}}
+render();
+</script>
+</body>
+</html>
